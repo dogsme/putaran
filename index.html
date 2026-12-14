@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Putaran - arisan escrow on Stellar</title>
+<meta name="description" content="Putaran moves the arisan treasurer into a Soroban contract. Members contribute each round, the contract holds the pot, and the recipient is paid in the same transaction the last member pays.">
+<style>
+  :root{
+    --paper:#f7f1e3; --paper2:#fffdf6; --ink:#211c12; --muted:#6d6350;
+    --line:#ddd2ba; --accent:#b5502a; --green:#2e6b4f; --gold:#a87b1f;
+    --serif:Georgia,'Times New Roman',serif;
+    --sans:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);line-height:1.55}
+  a{color:var(--accent)}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+  header{border-bottom:2px solid var(--ink);background:var(--paper)}
+  .nav{display:flex;align-items:center;gap:28px;padding:16px 0;flex-wrap:wrap}
+  .logo{font-family:var(--serif);font-size:28px;font-weight:700;letter-spacing:.5px}
+  .logo span{color:var(--accent)}
+  .nav nav{display:flex;gap:20px;flex-wrap:wrap}
+  .nav nav a{color:var(--ink);text-decoration:none;font-size:15px}
+  .nav nav a:hover{text-decoration:underline}
+  .nav .spacer{flex:1}
+  .btn{display:inline-block;background:var(--ink);color:var(--paper2);border:2px solid var(--ink);
+    padding:10px 18px;font-size:15px;font-weight:600;cursor:pointer;text-decoration:none;border-radius:3px}
+  .btn:hover{background:var(--accent);border-color:var(--accent)}
+  .btn.alt{background:transparent;color:var(--ink)}
+  .btn.alt:hover{background:var(--ink);color:var(--paper2)}
+  .btn.small{padding:6px 12px;font-size:14px}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .hero{padding:56px 0 40px;display:grid;grid-template-columns:1.15fr .85fr;gap:44px;align-items:start}
+  @media(max-width:820px){.hero{grid-template-columns:1fr}}
+  .kicker{font-family:var(--mono);font-size:13px;letter-spacing:2px;text-transform:uppercase;color:var(--accent);margin:0 0 14px}
+  h1{font-family:var(--serif);font-size:clamp(34px,5.2vw,54px);line-height:1.12;margin:0 0 18px;font-weight:700}
+  .lede{font-size:18px;color:#3d3627;max-width:34em;margin:0 0 26px}
+  .hero-cta{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+  .fineprint{font-size:14px;color:var(--muted)}
+  .ledger{background:var(--paper2);border:1.5px solid var(--ink);box-shadow:6px 6px 0 rgba(33,28,18,.16);padding:22px 24px;position:relative}
+  .ledger h2{font-family:var(--serif);font-size:20px;margin:0 0 4px}
+  .ledger .sub{font-size:13px;color:var(--muted);margin:0 0 14px;font-family:var(--mono)}
+  .ledger table{width:100%;border-collapse:collapse;font-size:15px}
+  .ledger td{padding:9px 0;border-bottom:1px solid var(--line)}
+  .ledger td:last-child{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;font-weight:700}
+  .stamp{position:absolute;top:16px;right:16px;transform:rotate(6deg);border:2px solid var(--green);
+    color:var(--green);font-family:var(--mono);font-size:11px;letter-spacing:1.5px;padding:3px 8px;border-radius:3px;text-transform:uppercase}
+  section{padding:44px 0;border-top:1px solid var(--line)}
+  h2.sec{font-family:var(--serif);font-size:32px;margin:0 0 8px}
+  .sec-sub{color:var(--muted);max-width:44em;margin:0 0 28px}
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  @media(max-width:820px){.steps{grid-template-columns:1fr}}
+  .step{background:var(--paper2);border:1px solid var(--line);border-top:4px solid var(--accent);padding:20px}
+  .step .n{font-family:var(--mono);color:var(--accent);font-size:13px;letter-spacing:2px}
+  .step h3{font-family:var(--serif);margin:8px 0 8px;font-size:20px}
+  .step p{margin:0;color:#3d3627;font-size:15px}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:820px){.cols{grid-template-columns:1fr}}
+  .card{background:var(--paper2);border:1px solid var(--line);padding:22px}
+  .card h3{font-family:var(--serif);margin:0 0 10px;font-size:20px}
+  .card ul{margin:0;padding-left:18px;color:#3d3627;font-size:15px}
+  .card li{margin-bottom:8px}
+  .mono{font-family:var(--mono);font-size:13px;word-break:break-all}
+  label{display:block;font-size:14px;font-weight:600;margin:14px 0 5px}
+  input,textarea,select{width:100%;padding:10px;border:1.5px solid var(--ink);background:#fff;
+    font-family:var(--sans);font-size:15px;border-radius:3px}
+  textarea{font-family:var(--mono);font-size:13px;min-height:84px}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+  .row>*{flex:1;min-width:160px}
+  .status{font-family:var(--mono);font-size:13px;background:#efe7d2;border:1px solid var(--line);
+    padding:12px 14px;margin-top:16px;white-space:pre-wrap;word-break:break-all;min-height:44px}
+  table.members{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}
+  table.members th{text-align:left;font-family:var(--mono);font-size:12px;letter-spacing:1px;
+    text-transform:uppercase;color:var(--muted);padding:6px 8px;border-bottom:2px solid var(--ink)}
+  table.members td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+  .tag{display:inline-block;font-family:var(--mono);font-size:11px;letter-spacing:1px;padding:2px 7px;
+    border:1.5px solid var(--ink);border-radius:20px;text-transform:uppercase}
+  .tag.paid{border-color:var(--green);color:var(--green)}
+  .tag.wait{border-color:var(--gold);color:var(--gold)}
+  .tag.recv{background:var(--ink);color:var(--paper2)}
+  details{border-bottom:1px solid var(--line);padding:14px 0}
+  summary{font-family:var(--serif);font-size:18px;cursor:pointer}
+  details p{color:#3d3627;max-width:46em}
+  footer{border-top:2px solid var(--ink);padding:30px 0 44px;font-size:14px;color:var(--muted)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap nav">
+    <div class="logo">PUTARAN<span>.</span></div>
+    <nav>
+      <a href="#how">How a circle works</a>
+      <a href="#security">Security model</a>
+      <a href="#app">Launch app</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <div class="spacer"></div>
+    <a class="btn small" href="#app">Open a circle</a>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="hero">
+    <div>
+      <p class="kicker">Arisan escrow on Stellar testnet</p>
+      <h1>The treasurer is a contract now.</h1>
+      <p class="lede">Arisan runs on trust in one person holding everyone's money. Putaran keeps the
+      circle and removes the holder. Members contribute each round, the Soroban contract holds the
+      pot, and the round recipient is paid in the same transaction the last member pays.</p>
+      <div class="hero-cta">
+        <a class="btn" href="#app">Try it on testnet</a>
+        <a class="btn alt" href="#how">See how a round settles</a>
+      </div>
+      <p class="fineprint">Testnet only for now. Contributions use testnet XLM from Friendbot, so
+      trying a full circle costs nothing and needs no wallet extension.</p>
+    </div>
+    <div class="ledger">
+      <div class="stamp">Live from chain</div>
+      <h2>Buku kas, on-chain</h2>
+      <p class="sub">Read from the Putaran contract, not typed in by hand.</p>
+      <table>
+        <tr><td>Circles opened</td><td id="stat-circles">reading...</td></tr>
+        <tr><td>Rounds paid out</td><td id="stat-rounds">reading...</td></tr>
+        <tr><td>Total paid to recipients</td><td id="stat-volume">reading...</td></tr>
+        <tr><td>Network</td><td>Stellar testnet</td></tr>
+      </table>
+      <p class="fineprint" style="margin:14px 0 0">Contract<br>
+      <span class="mono" id="contract-id">loading</span></p>
+    </div>
+  </div>
+
+  <section id="how">
+    <h2 class="sec">How a circle works</h2>
+    <p class="sec-sub">Same rules as the arisan you already know. The payout order is fixed when
+    the circle opens, everyone pays the same amount each round, and each member receives the pot
+    exactly once.</p>
+    <div class="steps">
+      <div class="step">
+        <div class="n">STEP 1</div>
+        <h3>Open the circle</h3>
+        <p>The organizer sets the member list in payout order, the contribution per round, and the
+        round length. After that the organizer has no special power over the money.</p>
+      </div>
+      <div class="step">
+        <div class="n">STEP 2</div>
+        <h3>Everyone contributes</h3>
+        <p>Each member pays into the contract, including the person receiving this round. Who has
+        paid and who has not is public, in real time, no screenshots in a group chat.</p>
+      </div>
+      <div class="step">
+        <div class="n">STEP 3</div>
+        <h3>The pot moves itself</h3>
+        <p>The last contribution triggers the payout in the same transaction. If the deadline
+        passes with members missing, anyone can settle: the recipient gets what was collected and
+        the shortfall stays on the record.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="security">
+    <h2 class="sec">What the contract can and cannot do</h2>
+    <p class="sec-sub">Written plainly, because a savings circle is only useful if the rules are
+    boring and checkable.</p>
+    <div class="cols">
+      <div class="card">
+        <h3>Enforced by the contract</h3>
+        <ul>
+          <li>Only listed members can contribute, once per round, exactly the set amount.</li>
+          <li>The pot goes to the round recipient and nobody else. There is no withdraw function.</li>
+          <li>A round cannot be blocked: after the deadline anyone can settle it.</li>
+          <li>Cancelling is only possible before the first contribution. After money moves, the
+          circle runs to the end.</li>
+          <li>Every contribution and payout is a Stellar transaction anyone can verify.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Still on the members</h3>
+        <ul>
+          <li>The contract cannot make a member pay. It makes not paying visible and settles the
+          round with what arrived.</li>
+          <li>Pick members you trust to finish the circle, the same as offline arisan. Early
+          recipients carry the most obligation to keep paying.</li>
+          <li>This deployment is testnet. Do not send mainnet funds to this contract.</li>
+          <li>The code is open source and unaudited. Read it before trusting it with real savings.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="app">
+    <h2 class="sec">Launch app</h2>
+    <p class="sec-sub">Create a testnet wallet with one click, open a circle, and run a round.
+    For a real circle, paste your members' Stellar addresses. For a quick demo, generate demo
+    members and pay on their behalf to watch the pot move.</p>
+
+    <div class="grid2">
+      <div class="card">
+        <h3>1. Your testnet wallet</h3>
+        <p class="fineprint">Stored only in this browser, testnet only. Funded by Friendbot.</p>
+        <div class="row">
+          <button class="btn" id="btn-wallet">Create testnet wallet</button>
+          <button class="btn alt" id="btn-freighter">Connect Freighter</button>
+        </div>
+        <div class="status" id="wallet-status">No wallet yet.</div>
+
+        <h3 style="margin-top:28px">2. Open a circle</h3>
+        <label for="f-name">Circle name</label>
+        <input id="f-name" value="Arisan RT 05" maxlength="64">
+        <div class="row">
+          <div>
+            <label for="f-amount">Contribution per round (XLM)</label>
+            <input id="f-amount" type="number" value="10" min="0.0000001" step="any">
+          </div>
+          <div>
+            <label for="f-round">Round length</label>
+            <select id="f-round">
+              <option value="120">2 minutes (demo)</option>
+              <option value="86400">1 day</option>
+              <option value="604800" selected>7 days</option>
+              <option value="2592000">30 days</option>
+            </select>
+          </div>
+        </div>
+        <label for="f-members">Members, one Stellar address per line, in payout order</label>
+        <textarea id="f-members" placeholder="G... first recipient&#10;G... second recipient"></textarea>
+        <div class="row" style="margin-top:12px">
+          <button class="btn alt" id="btn-demo-members">Generate 3 demo members</button>
+          <button class="btn" id="btn-create">Open circle on testnet</button>
+        </div>
+        <div class="status" id="create-status">Nothing sent yet.</div>
+      </div>
+
+      <div class="card">
+        <h3>3. Run the circle</h3>
+        <label for="f-circle">Circle ID</label>
+        <div class="row">
+          <input id="f-circle" type="number" min="0" value="0">
+          <button class="btn alt" id="btn-load">Load circle</button>
+        </div>
+        <div id="circle-view"><p class="fineprint">Load a circle to see the round, who has paid,
+        and who receives the pot.</p></div>
+        <div class="row" style="margin-top:14px">
+          <button class="btn" id="btn-contribute">Contribute my share</button>
+          <button class="btn alt" id="btn-settle">Settle expired round</button>
+        </div>
+        <div class="status" id="circle-status">Idle.</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <h2 class="sec">Questions</h2>
+    <details>
+      <summary>What happens if a member stops paying?</summary>
+      <p>The round waits until its deadline, then anyone can settle it. The recipient receives
+      what was collected, and the member who missed stays marked unpaid for that round on-chain.
+      The circle continues to the next round. Putaran makes default visible and bounded; it does
+      not pretend a contract can force payment.</p>
+    </details>
+    <details>
+      <summary>Why Stellar?</summary>
+      <p>Arisan is a payments habit, and Stellar settles payments in seconds for a fraction of a
+      cent. Soroban holds the escrow rules, and the native asset contract lets the circle run in
+      XLM today and a stablecoin with the same code.</p>
+    </details>
+    <details>
+      <summary>Who holds the money between rounds?</summary>
+      <p>The contract does, and only between the first contribution of a round and that round's
+      payout. There is no admin key that can withdraw the pot.</p>
+    </details>
+    <details>
+      <summary>Is this live with real money?</summary>
+      <p>No. This is a testnet build for Stellar Hacks: Full Orbit. The contract, the transactions,
+      and the numbers on this page are real testnet state. Mainnet comes after an audit and a
+      stablecoin option, not before.</p>
+    </details>
+  </section>
+
+  <footer>
+    <p>Putaran, built for Stellar Hacks: Full Orbit. Testnet contract
+    <span class="mono" id="contract-id-2"></span></p>
+    <p>Open source. Verify every number on this page against the chain.</p>
+  </footer>
+</div>
+
+<script type="module">
+import * as StellarSdk from 'https://esm.sh/@stellar/stellar-sdk@17.5.0';
+
+const CONFIG = {
+  contractId: 'CDMMFVQDHJ253SVI35RQH3RFH7CKPIKKC6YZOXBTRYAYKEBH4VE4KGAQ',
+  readSource: 'GAYR7DIGMWDHL4US4QHE2GWNCM5CCP6EFIHNMOXV44R24FWNTFKJ4K22',
+  nativeToken: 'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC',
+  rpcUrl: 'https://soroban-testnet.stellar.org',
+  horizonUrl: 'https://horizon-testnet.stellar.org',
+  passphrase: StellarSdk.Networks.TESTNET,
+};
+const rpc = new StellarSdk.rpc.Server(CONFIG.rpcUrl);
+const contract = new StellarSdk.Contract(CONFIG.contractId);
+const $ = (id) => document.getElementById(id);
+const short = (a) => a.slice(0, 6) + '...' + a.slice(-4);
+const xlm = (stroops) => (Number(BigInt(stroops)) / 1e7).toLocaleString('en-US', {maximumFractionDigits: 7}) + ' XLM';
+const explorerTx = (h) => 'https://stellar.expert/explorer/testnet/tx/' + h;
+
+$('contract-id').textContent = CONFIG.contractId;
+$('contract-id-2').textContent = CONFIG.contractId;
+
+let wallet = null; // {publicKey, secret|null, freighter:boolean}
+let demoMembers = []; // [{publicKey, secret}]
+let currentCircle = null;
+let currentCircleId = null;
+
+try {
+  const saved = JSON.parse(localStorage.getItem('putaran-wallet') || 'null');
+  if (saved) { wallet = saved; showWallet('Restored from this browser.'); }
+  demoMembers = JSON.parse(localStorage.getItem('putaran-demo-members') || '[]');
+} catch (e) { /* fresh browser */ }
+
+function showWallet(note) {
+  $('wallet-status').textContent =
+    (note ? note + '\n' : '') + 'Address: ' + wallet.publicKey +
+    '\nExplorer: https://stellar.expert/explorer/testnet/account/' + wallet.publicKey;
+}
+
+async function friendbot(publicKey) {
+  const res = await fetch('https://friendbot.stellar.org/?addr=' + encodeURIComponent(publicKey));
+  if (!res.ok) throw new Error('Friendbot refused: ' + res.status);
+}
+
+async function readCall(method, args = []) {
+  const account = await rpc.getAccount(CONFIG.readSource);
+  const tx = new StellarSdk.TransactionBuilder(account, {
+    fee: StellarSdk.BASE_FEE, networkPassphrase: CONFIG.passphrase,
+  }).addOperation(contract.call(method, ...args)).setTimeout(60).build();
+  const sim = await rpc.simulateTransaction(tx);
+  if (StellarSdk.rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
+  return StellarSdk.scValToNative(sim.result.retval);
+}
+
+async function sendCall(signer, method, args = []) {
+  // signer: {publicKey, secret} or {publicKey, freighter:true}
+  const account = await rpc.getAccount(signer.publicKey);
+  let tx = new StellarSdk.TransactionBuilder(account, {
+    fee: '1000000', networkPassphrase: CONFIG.passphrase,
+  }).addOperation(contract.call(method, ...args)).setTimeout(120).build();
+  const sim = await rpc.simulateTransaction(tx);
+  if (StellarSdk.rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
+  tx = StellarSdk.rpc.assembleTransaction(tx, sim).build();
+  if (signer.freighter) {
+    const freighter = await import('https://esm.sh/@stellar/freighter-api@6.0.1');
+    const signed = await freighter.signTransaction(tx.toXDR(), {
+      networkPassphrase: CONFIG.passphrase, address: signer.publicKey,
+    });
+    if (signed.error) throw new Error(signed.error.message || 'Freighter refused');
+    tx = StellarSdk.TransactionBuilder.fromXDR(signed.signedTxXdr, CONFIG.passphrase);
+  } else {
+    tx.sign(StellarSdk.Keypair.fromSecret(signer.secret));
+  }
+  const sent = await rpc.sendTransaction(tx);
+  if (sent.status === 'ERROR') throw new Error(JSON.stringify(sent.errorResult));
+  let got = await rpc.getTransaction(sent.hash);
+  for (let i = 0; i < 30 && got.status === 'NOT_FOUND'; i++) {
+    await new Promise(r => setTimeout(r, 2000));
+    got = await rpc.getTransaction(sent.hash);
+  }
+  if (got.status !== 'SUCCESS') throw new Error('Transaction ' + sent.hash + ' ended as ' + got.status);
+  let retval = null;
+  try { retval = StellarSdk.scValToNative(got.returnValue); } catch (e) { /* void */ }
+  return { hash: sent.hash, retval };
+}
+
+const addr = (a) => StellarSdk.nativeToScVal(a, { type: 'address' });
+const u64 = (n) => StellarSdk.nativeToScVal(BigInt(n), { type: 'u64' });
+
+async function refreshStats() {
+  try {
+    const s = await readCall('get_stats');
+    $('stat-circles').textContent = String(s.circles);
+    $('stat-rounds').textContent = String(s.rounds_paid);
+    $('stat-volume').textContent = xlm(s.volume_paid);
+  } catch (e) {
+    $('stat-circles').textContent = 'unavailable';
+    $('stat-rounds').textContent = 'unavailable';
+    $('stat-volume').textContent = 'unavailable';
+  }
+}
+
+async function loadCircle(id) {
+  const c = await readCall('get_circle', [u64(id)]);
+  currentCircle = c; currentCircleId = id;
+  const members = c.members;
+  const deadline = new Date((Number(c.round_started) + Number(c.round_seconds)) * 1000);
+  let rows = '';
+  for (let i = 0; i < members.length; i++) {
+    const paid = c.finished ? null : await readCall('has_paid',
+      [u64(id), StellarSdk.nativeToScVal(c.round, { type: 'u32' }), addr(members[i])]);
+    const isRecipient = !c.finished && i === Number(c.round);
+    rows += '<tr><td class="mono">' + short(members[i]) + '<br><span style="color:var(--muted)">' +
+      members[i] + '</span></td><td>' +
+      (isRecipient ? '<span class="tag recv">receives pot</span> ' : '') +
+      (paid === null ? '' : paid ? '<span class="tag paid">paid</span>' : '<span class="tag wait">waiting</span>') +
+      '</td></tr>';
+  }
+  const pot = BigInt(c.contribution) * BigInt(members.length);
+  $('circle-view').innerHTML =
+    '<p style="margin:16px 0 4px"><strong>' + c.name + '</strong> ' +
+    (c.cancelled ? '<span class="tag wait">cancelled</span>' :
+      c.finished ? '<span class="tag paid">finished</span>' :
+      '<span class="tag">round ' + (Number(c.round) + 1) + ' of ' + members.length + '</span>') + '</p>' +
+    '<p class="fineprint" style="margin:0">Contribution ' + xlm(c.contribution) + ' per member. ' +
+    'Full pot ' + xlm(pot) + '. Collected this round: ' + c.paid_count + ' of ' + members.length + '.' +
+    (c.finished ? '' : '<br>Round deadline: ' + deadline.toLocaleString()) + '</p>' +
+    '<table class="members"><tr><th>Member, payout order</th><th>This round</th></tr>' + rows + '</table>';
+  return c;
+}
+
+$('btn-wallet').onclick = async () => {
+  $('wallet-status').textContent = 'Creating and funding with Friendbot...';
+  try {
+    const kp = StellarSdk.Keypair.random();
+    await friendbot(kp.publicKey());
+    wallet = { publicKey: kp.publicKey(), secret: kp.secret() };
+    localStorage.setItem('putaran-wallet', JSON.stringify(wallet));
+    showWallet('Funded with testnet XLM.');
+  } catch (e) { $('wallet-status').textContent = 'Failed: ' + e.message; }
+};
+
+$('btn-freighter').onclick = async () => {
+  try {
+    const freighter = await import('https://esm.sh/@stellar/freighter-api@6.0.1');
+    const access = await freighter.requestAccess();
+    if (access.error) throw new Error(access.error.message || 'Freighter refused');
+    wallet = { publicKey: access.address, freighter: true };
+    showWallet('Connected with Freighter. Make sure it is set to testnet.');
+  } catch (e) {
+    $('wallet-status').textContent = 'Freighter not available here: ' + e.message +
+      '\nThe testnet wallet button works without an extension.';
+  }
+};
+
+$('btn-demo-members').onclick = async () => {
+  $('create-status').textContent = 'Generating and funding 3 demo members...';
+  try {
+    demoMembers = [];
+    for (let i = 0; i < 3; i++) {
+      const kp = StellarSdk.Keypair.random();
+      await friendbot(kp.publicKey());
+      demoMembers.push({ publicKey: kp.publicKey(), secret: kp.secret() });
+    }
+    localStorage.setItem('putaran-demo-members', JSON.stringify(demoMembers));
+    $('f-members').value = demoMembers.map(m => m.publicKey).join('\n');
+    $('f-round').value = '120';
+    $('create-status').textContent = 'Demo members ready. They are testnet wallets stored in ' +
+      'this browser, so you can contribute on their behalf below to watch a full round settle.';
+  } catch (e) { $('create-status').textContent = 'Failed: ' + e.message; }
+};
+
+$('btn-create').onclick = async () => {
+  if (!wallet) { $('create-status').textContent = 'Create or connect a wallet first.'; return; }
+  const members = $('f-members').value.split(/\s+/).map(s => s.trim()).filter(Boolean);
+  const amount = Math.round(parseFloat($('f-amount').value) * 1e7);
+  if (members.length < 2) { $('create-status').textContent = 'A circle needs at least 2 members.'; return; }
+  if (!(amount > 0)) { $('create-status').textContent = 'Contribution must be above zero.'; return; }
+  $('create-status').textContent = 'Sending create_circle...';
+  try {
+    const { hash, retval } = await sendCall(wallet, 'create_circle', [
+      addr(wallet.publicKey),
+      StellarSdk.nativeToScVal($('f-name').value.trim() || 'Arisan', { type: 'string' }),
+      addr(CONFIG.nativeToken),
+      StellarSdk.nativeToScVal(BigInt(amount), { type: 'i128' }),
+      StellarSdk.xdr.ScVal.scvVec(members.map(a => addr(a))),
+      u64($('f-round').value),
+    ]);
+    $('create-status').textContent = 'Circle #' + retval + ' opened.\nTx: ' + explorerTx(hash);
+    $('f-circle').value = String(retval);
+    await loadCircle(Number(retval));
+    await refreshStats();
+  } catch (e) { $('create-status').textContent = 'Failed: ' + e.message; }
+};
+
+$('btn-load').onclick = async () => {
+  $('circle-status').textContent = 'Reading circle from chain...';
+  try {
+    await loadCircle(Number($('f-circle').value));
+    $('circle-status').textContent = 'Loaded from testnet.';
+  } catch (e) { $('circle-status').textContent = 'Failed: ' + e.message; }
+};
+
+$('btn-contribute').onclick = async () => {
+  if (currentCircleId === null) { $('circle-status').textContent = 'Load a circle first.'; return; }
+  // Act as: connected wallet if it is a member, else an unpaid demo member.
+  let signer = null;
+  if (wallet && currentCircle.members.includes(wallet.publicKey)) signer = wallet;
+  if (!signer) {
+    for (const m of demoMembers) {
+      if (!currentCircle.members.includes(m.publicKey)) continue;
+      const paid = await readCall('has_paid',
+        [u64(currentCircleId), StellarSdk.nativeToScVal(currentCircle.round, { type: 'u32' }), addr(m.publicKey)]);
+      if (!paid) { signer = m; break; }
+    }
+  }
+  if (!signer) {
+    $('circle-status').textContent = 'No signer available. Your wallet is not a member of this ' +
+      'circle and no unpaid demo member is stored in this browser.';
+    return;
+  }
+  $('circle-status').textContent = 'Contributing as ' + short(signer.publicKey) + '...';
+  try {
+    const { hash } = await sendCall(signer, 'contribute', [u64(currentCircleId), addr(signer.publicKey)]);
+    $('circle-status').textContent = 'Contribution confirmed.\nTx: ' + explorerTx(hash) +
+      '\nPress Contribute again for the next member.';
+    await loadCircle(currentCircleId);
+    await refreshStats();
+  } catch (e) { $('circle-status').textContent = 'Failed: ' + e.message; }
+};
+
+$('btn-settle').onclick = async () => {
+  if (!wallet) { $('circle-status').textContent = 'Create or connect a wallet first.'; return; }
+  if (currentCircleId === null) { $('circle-status').textContent = 'Load a circle first.'; return; }
+  $('circle-status').textContent = 'Settling expired round...';
+  try {
+    const { hash } = await sendCall(wallet, 'settle_expired', [u64(currentCircleId)]);
+    $('circle-status').textContent = 'Round settled.\nTx: ' + explorerTx(hash);
+    await loadCircle(currentCircleId);
+    await refreshStats();
+  } catch (e) { $('circle-status').textContent = 'Failed: ' + e.message; }
+};
+
+refreshStats();
+loadCircle(0).catch(() => {
+  $('circle-view').innerHTML = '<p class="fineprint">Circle #0 could not be read yet. ' +
+    'Open a circle or load another ID.</p>';
+});
+</script>
+</body>
+</html>
